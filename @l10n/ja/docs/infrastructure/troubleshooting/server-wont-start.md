@@ -14,41 +14,56 @@ labels:
 
 ## ファイル記述子の制限
 
-一部のLinuxバリアントでは、`xrpld`を実行しようとすると以下のようなエラーメッセージが出力されることがあります。
+開くことができるファイルの数の制限が`xrpld`にとって少なすぎる場合、サーバはそのことを示すメッセージをログファイル（デフォルトの構成では`/var/log/xrpld/debug.log`）に書き込みます。制限が非常に少ない場合、サーバはポートを開くことができず、以下のようなメッセージを出力して起動直後に停止します。
 
 ```text
-WARNING: There are only 1024 file descriptors (soft limit) available, which
-limit the number of simultaneous connections.
+2026-Dec-06 15:09:04.780369215 UTC Server:ERR Open port 'port_peer' failed:Too many open files
+2026-Dec-06 15:09:04.783426590 UTC Application:FTL Unable to setup server handler
 ```
 
-これは、セキュリティの点からシステムで1つのプロセスが開くことができるファイルの数に制限があるが、その制限が`xrpld`にとっては少なすぎる場合に発生します。この問題を修正するには、**ルートアクセス権限が必要です**。以下の手順に従い、`xrpld`が開くことができるファイルの数を増やします。
+制限がそれより多くても不足している場合、サーバは動作を続けますが、以下のようなメッセージを出力して新しい接続の受け付けを一時停止します。
 
-1. 次の行を`/etc/security/limits.conf`ファイルの終わりに追加します。
+```text
+2026-Dec-06 15:09:48.725828513 UTC Server:WRN Throttling do_accept for 50ms.
+2026-Dec-06 15:09:50.296764208 UTC Server:WRN accept: too many open files. Pausing for 1600ms.
+```
 
-    ```
-    *                soft    nofile          65536
-    *                hard    nofile          65536
-    ```
+これは、セキュリティの点からシステムで1つのプロセスが開くことができるファイルの数に制限があるが、その制限が`xrpld`にとっては少なすぎる場合に発生します。`xrpld`が必要とする数は、サーバが許可するピアやクライアントの接続数など、構成によって異なります。
 
-2. [開くことができるファイルの数のハード制限](https://ss64.com/bash/ulimit.html)が現在`65536`であることを確認します。
+`xrpld`をsystemdのサービスとして実行している場合、この制限は`/etc/security/limits.conf`ではなく、サービスの`LimitNOFILE`設定で決まります。`xrpld`パッケージに含まれるサービスファイルでは`LimitNOFILE=65536`が設定されています。この問題を修正するには、**ルートアクセス権限が必要です**。以下の手順に従い、`xrpld`が開くことができるファイルの数を増やします。
 
-    ```
-    ulimit -Hn
-    ```
-
-   このコマンドの出力は`65536`になるはずです。
-
-3. `xrpld`をもう一度起動します。
+1. `xrpld`サービスのオーバーライドファイルを開きます。
 
     ```
-    systemctl start xrpld
+    sudo systemctl edit xrpld
     ```
 
-4. それでも`rippled`が起動しない場合は、`/etc/sysctl.conf`を開き、以下のカーネルレベル設定を付加します。
+2. 次の行を追加し、ファイルを保存して閉じます。
 
     ```
-    fs.file-max = 65536
+    [Service]
+    LimitNOFILE=131072
     ```
+
+    現在サービスが使用している制限より大きな値を指定してください。
+
+    これにより、`xrpld`パッケージに含まれるサービスファイルを変更せずに、`/etc/systemd/system/xrpld.service.d/override.conf`ファイルが作成されます。
+
+3. systemdが新しい設定を読み込んだことを確認します。
+
+    ```
+    systemctl show xrpld --property=LimitNOFILE
+    ```
+
+    このコマンドの出力は、`LimitNOFILE=131072`のように、設定した値になるはずです。
+
+4. `xrpld`を再起動します。新しい制限は、サービスを再起動した後に適用されます。
+
+    ```
+    sudo systemctl restart xrpld
+    ```
+
+{% admonition type="info" name="注記" %}`xrpld`をサービスとしてではなくシェルから直接実行する場合、制限はログインセッションの設定で決まります。その場合は、`/etc/security/limits.conf`で`nofile`のソフト制限とハード制限を引き上げてから再度ログインし、`ulimit -Sn`と`ulimit -Hn`で[開くことができるファイルの数の制限](https://ss64.com/bash/ulimit.html)を確認してください。{% /admonition %}
 
 
 ## /etc/xrpld/xrpld.cfgを開くことができない

@@ -15,41 +15,56 @@ These instructions assume you have [installed `xrpld`](../installation/index.md)
 
 ## File Descriptors Limit
 
-On some Linux variants, you may get an error message such as the following when trying to run `xrpld`:
+If the limit on open files is too low for `xrpld`, the server writes messages about it to its log file (`/var/log/xrpld/debug.log` in the default config). If the limit is very low, the server can't open its ports and stops right after starting, with messages such as the following:
 
 ```text
-WARNING: There are only 1024 file descriptors (soft limit) available, which
-limit the number of simultaneous connections.
+2026-Dec-06 15:09:04.780369215 UTC Server:ERR Open port 'port_peer' failed:Too many open files
+2026-Dec-06 15:09:04.783426590 UTC Application:FTL Unable to setup server handler
 ```
 
-This occurs because the system has a security limit on the number of files a single process may open, but the limit is set too low for `xrpld`. To fix the problem, **root access is required**. Increase the number of files `xrpld` is allowed to open with the following steps:
+With a higher limit that still isn't enough, the server keeps running but pauses accepting new connections, with messages such as the following:
 
-1. Add the following lines to the end of your `/etc/security/limits.conf` file:
+```text
+2026-Dec-06 15:09:48.725828513 UTC Server:WRN Throttling do_accept for 50ms.
+2026-Dec-06 15:09:50.296764208 UTC Server:WRN accept: too many open files. Pausing for 1600ms.
+```
 
-    ```
-    *                soft    nofile          65536
-    *                hard    nofile          65536
-    ```
+This occurs because the system has a security limit on the number of files a single process may open, but the limit is set too low for `xrpld`. The number that `xrpld` needs depends on your config, such as how many peers and client connections your server allows.
 
-2. Check that the [hard limit on number of files that can be opened](https://ss64.com/bash/ulimit.html) is now `65536`:
+When `xrpld` runs as a systemd service, the limit comes from the `LimitNOFILE` setting of the service, not from `/etc/security/limits.conf`. The service file provided by the `xrpld` package sets `LimitNOFILE=65536`. To fix the problem, **root access is required**. Increase the number of files `xrpld` is allowed to open with the following steps:
 
-    ```
-    ulimit -Hn
-    ```
-
-    The command should output `65536`.
-
-3. Try starting `xrpld` again.
+1. Open an override file for the `xrpld` service:
 
     ```
-    systemctl start xrpld
+    sudo systemctl edit xrpld
     ```
 
-4. If `rippled` still does not start, open `/etc/sysctl.conf` and append the following kernel-level setting:
+2. Add the following lines, then save and close the file:
 
     ```
-    fs.file-max = 65536
+    [Service]
+    LimitNOFILE=131072
     ```
+
+    Use a value larger than the limit the service uses now.
+
+    This creates the file `/etc/systemd/system/xrpld.service.d/override.conf`, without changing the service file provided by the `xrpld` package.
+
+3. Check that systemd has loaded the new setting:
+
+    ```
+    systemctl show xrpld --property=LimitNOFILE
+    ```
+
+    The command should output the value you set, such as `LimitNOFILE=131072`.
+
+4. Restart `xrpld`. The new limit applies only after the service restarts.
+
+    ```
+    sudo systemctl restart xrpld
+    ```
+
+{% admonition type="info" name="Note" %}If you run `xrpld` directly from a shell instead of as a service, the limit comes from your login session. In that case, raise the soft and hard `nofile` limits in `/etc/security/limits.conf`, log in again, and check the [limits on the number of files that can be opened](https://ss64.com/bash/ulimit.html) with `ulimit -Sn` and `ulimit -Hn`.{% /admonition %}
 
 
 ## Failed to open /etc/xrpld/xrpld.cfg
