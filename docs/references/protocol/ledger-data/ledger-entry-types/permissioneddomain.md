@@ -19,7 +19,6 @@ A `PermissionedDomain` ledger entry describes a single [permissioned domain][] i
 ```json
 {
   "LedgerEntryType": "PermissionedDomain",
-  "Fee": "10",
   "Flags": 0,
   "Owner": "rf1BiGeXwwQoi8Z2ueFYTEXSwuJYfV2Jpn",
   "OwnerNode": "0000000000000000",
@@ -34,7 +33,7 @@ A `PermissionedDomain` ledger entry describes a single [permissioned domain][] i
   ],
   "PreviousTxnID": "E7E3F2BBAAF48CF893896E48DC4A02BDA0C747B198D5AE18BC3D7567EE64B904",
   "PreviousTxnLgrSeq": 8734523,
-  "index": "3DFA1DDEA27AF7E466DE395CCB16158E07ECA6BC4EB5580F75EBD39DE833645F"
+  "index": "60E013851F5FCF82983A3DF0DD76A6B9CBA78CE4FD0FB070A7E6F3586749D86E"
 }
 ```
 
