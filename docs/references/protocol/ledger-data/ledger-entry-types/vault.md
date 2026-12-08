@@ -138,6 +138,14 @@ The scaling factor behavior varies by asset type:
 | :---------------- | :----------- | :---------------------------|
 | `lsfVaultPrivate` | `0x00010000` | If set, indicates that the vault is private. This flag can only be set when _creating_ the vault. |
 
+## {% $frontmatter.seo.title %} Reserve
+
+A {% code-page-name /%} entry counts as two items towards the Vault Owner's [owner reserve](../../../../concepts/accounts/reserves#base-reserve-and-owner-reserve): one for the entry itself, and one for the vault's pseudo-account. Deleting the vault with a [VaultDelete transaction][] frees up this reserve.
+
+The [VaultCreate transaction][] also creates an [MPToken entry][] to hold the Vault Owner's shares of the vault, which counts as one more item. As a result, creating a vault adds three items to the Vault Owner's reserve in total. Deleting the vault also deletes this `MPToken` entry, if the Vault Owner hasn't removed it already.
+
+The other entries that a vault uses belong to the vault's pseudo-account, and don't count towards the Vault Owner's reserve. These are the [MPTokenIssuance entry][] for the vault's shares and, if the vault's asset is a token, the entry that holds the asset.
+
 ## Vault ID Format
 
 The ID of a {% code-page-name /%} entry is the [SHA-512Half][] of the following values, concatenated in order:
